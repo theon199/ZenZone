@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZenZone</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://www.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Firebase -->
+    <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"
+      }
+    }
+    </script>
+
+    <!-- Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/15.0.4/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'calm-green': '#A3B18A',
+              'calm-beige': '#F5F5DC',
+            }
+          }
+        }
+      }
+    </script>
+</head>
+<body class="bg-calm-beige text-gray-800">
+
+    <!-- App container -->
+    <div id="app" class="container mx-auto p-4">
+        <!-- View 1: Home Page (Default View) -->
+        <div id="home-page">
+            <div class="text-center py-20">
+                <h1 class="text-6xl font-bold text-calm-green">ZenZone</h1>
+                <p class="text-xl mt-4 text-gray-600">Find your calm.</p>
+                <div class="mt-8">
+                    <button id="login-btn-home" class="bg-calm-green text-white font-bold py-2 px-4 rounded-lg mx-2">Login</button>
+                    <button id="signup-btn-home" class="bg-gray-700 text-white font-bold py-2 px-4 rounded-lg mx-2">Sign Up</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View 2: Main App Page (Hidden until login) -->
+        <div id="main-app-page" class="hidden">
+            <!-- Header -->
+            <header class="flex justify-between items-center mb-8">
+                <div>
+                    <h1 class="text-3xl font-bold text-calm-green">ZenZone</h1>
+                    <p id="user-email" class="text-sm text-gray-500"></p>
+                </div>
+                <div>
+                    <button id="play-pause-btn" class="mr-4 text-2xl">▶️</button>
+                    <button id="logout-btn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg">Logout</button>
+                </div>
+            </header>
+
+            <!-- Zen Masters Leaderboard -->
+            <section id="leaderboard" class="mb-8 p-4 bg-white rounded-lg shadow">
+                <h2 class="text-2xl font-bold mb-4 text-center text-calm-green">🏆 Top 3 Zen Masters 🏆</h2>
+                <div id="leaderboard-list" class="flex justify-around">
+                    <!-- Zen Masters will be dynamically inserted here -->
+                </div>
+            </section>
+
+            <!-- Add Spot & Filtering -->
+            <section class="mb-8 flex flex-col md:flex-row justify-between items-center">
+                <button id="add-spot-btn" class="bg-calm-green text-white font-bold py-2 px-4 rounded-lg mb-4 md:mb-0">Add New Zen Spot</button>
+                <div class="flex items-center space-x-4">
+                    <input type="text" id="search-input" placeholder="Search spots..." class="p-2 border rounded-lg">
+                    <select id="rating-filter" class="p-2 border rounded-lg">
+                        <option value="0">All Ratings</option>
+                        <option value="3">3+ Stars</option>
+                        <option value="4">4+ Stars</option>
+                    </select>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="my-spots-toggle" class="mr-2"> My Spots
+                    </label>
+                </div>
+            </section>
+
+            <!-- Spot List -->
+            <section id="spot-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Spot cards will be dynamically inserted here -->
+            </section>
+        </div>
+
+        <!-- Auth Modal -->
+        <div id="auth-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+            <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
+                <div class="flex border-b mb-4">
+                    <button id="login-tab" class="py-2 px-4 font-bold border-b-2 border-calm-green">Login</button>
+                    <button id="signup-tab" class="py-2 px-4 text-gray-500">Sign Up</button>
+                </div>
+                <!-- Login Form -->
+                <form id="login-form">
+                    <input type="email" id="login-email" placeholder="Email" class="w-full p-2 mb-4 border rounded" required>
+                    <input type="password" id="login-password" placeholder="Password" class="w-full p-2 mb-4 border rounded" required>
+                    <button type="submit" class="w-full bg-calm-green text-white font-bold py-2 rounded">Login</button>
+                </form>
+                <!-- Sign Up Form -->
+                <form id="signup-form" class="hidden">
+                    <input type="text" id="signup-display-name" placeholder="Display Name" class="w-full p-2 mb-4 border rounded" required>
+                    <input type="email" id="signup-email" placeholder="Email" class="w-full p-2 mb-4 border rounded" required>
+                    <input type="password" id="signup-password" placeholder="Password" class="w-full p-2 mb-4 border rounded" required>
+                    <button type="submit" class="w-full bg-gray-700 text-white font-bold py-2 rounded">Sign Up</button>
+                </form>
+                <button id="close-auth-modal" class="absolute top-4 right-4 text-2xl text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+        </div>
+
+        <!-- Add Spot Modal -->
+        <div id="add-spot-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+            <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md relative">
+                <h2 class="text-2xl font-bold mb-4">Add a New Zen Spot</h2>
+                <form id="add-spot-form">
+                    <input type="text" id="spot-name" placeholder="Spot Name" class="w-full p-2 mb-4 border rounded" required>
+                    <textarea id="spot-description" placeholder="Description" class="w-full p-2 mb-4 border rounded" required></textarea>
+                    <input type="url" id="spot-location" placeholder="Google Maps URL (optional)" class="w-full p-2 mb-4 border rounded">
+                    <div class="mb-4">
+                        <label class="block mb-2">Vibe Rating:</label>
+                        <div id="spot-rating" class="flex space-x-2 text-2xl cursor-pointer text-calm-green">
+                            <span data-value="1">☆</span>
+                            <span data-value="2">☆</span>
+                            <span data-value="3">☆</span>
+                            <span data-value="4">☆</span>
+                            <span data-value="5">☆</span>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-calm-green text-white font-bold py-2 rounded">Add Spot</button>
+                </form>
+                <button id="close-add-spot-modal" class="absolute top-4 right-4 text-2xl text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+        </div>
+
+        <!-- Comments Modal -->
+        <div id="comments-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+            <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-lg relative">
+                <h2 id="comments-modal-title" class="text-2xl font-bold mb-4">Comments</h2>
+                <div id="comments-list" class="mb-4 max-h-64 overflow-y-auto">
+                    <!-- Comments will be dynamically inserted here -->
+                </div>
+                <form id="add-comment-form">
+                    <textarea id="comment-text" placeholder="Add a comment..." class="w-full p-2 mb-2 border rounded" required></textarea>
+                    <button type="submit" class="w-full bg-calm-green text-white font-bold py-2 rounded">Post Comment</button>
+                </form>
+                <button id="close-comments-modal" class="absolute top-4 right-4 text-2xl text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // Firebase Imports
+        import { initializeApp } from 'firebase/app';
+        import {
+            getAuth,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            signOut,
+            onAuthStateChanged
+        } from 'firebase/auth';
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            collection,
+            query,
+            orderBy,
+            limit,
+            onSnapshot,
+            addDoc,
+            updateDoc,
+            increment,
+            serverTimestamp
+        } from 'firebase/firestore';
+
+        // TODO: Replace with your Firebase config
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_AUTH_DOMAIN",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_STORAGE_BUCKET",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // DOM Elements
+        const homePage = document.getElementById('home-page');
+        const mainAppPage = document.getElementById('main-app-page');
+        const authModal = document.getElementById('auth-modal');
+        const loginBtnHome = document.getElementById('login-btn-home');
+        const signupBtnHome = document.getElementById('signup-btn-home');
+        const closeAuthModalBtn = document.getElementById('close-auth-modal');
+        const loginTab = document.getElementById('login-tab');
+        const signupTab = document.getElementById('signup-tab');
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const logoutBtn = document.getElementById('logout-btn');
+        const userEmailDisplay = document.getElementById('user-email');
+
+        // App State
+        let currentUser = null;
+
+        // --- AUTHENTICATION ---
+
+        // Listen for auth state changes
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                // User is signed in
+                homePage.classList.add('hidden');
+                mainAppPage.classList.remove('hidden');
+                authModal.classList.add('hidden');
+                userEmailDisplay.textContent = user.email;
+            } else {
+                currentUser = null;
+                // User is signed out
+                homePage.classList.remove('hidden');
+                mainAppPage.classList.add('hidden');
+            }
+        });
+
+        // Event Listeners for Auth Modal
+        loginBtnHome.addEventListener('click', () => {
+            authModal.classList.remove('hidden');
+            showLoginTab();
+        });
+
+        signupBtnHome.addEventListener('click', () => {
+            authModal.classList.remove('hidden');
+            showSignupTab();
+        });
+
+        closeAuthModalBtn.addEventListener('click', () => {
+            authModal.classList.add('hidden');
+        });
+
+        loginTab.addEventListener('click', showLoginTab);
+        signupTab.addEventListener('click', showSignupTab);
+
+        function showLoginTab() {
+            loginTab.classList.add('border-calm-green');
+            loginTab.classList.remove('text-gray-500');
+            signupTab.classList.remove('border-calm-green');
+            signupTab.classList.add('text-gray-500');
+            loginForm.classList.remove('hidden');
+            signupForm.classList.add('hidden');
+        }
+
+        function showSignupTab() {
+            signupTab.classList.add('border-calm-green');
+            signupTab.classList.remove('text-gray-500');
+            loginTab.classList.remove('border-calm-green');
+            loginTab.classList.add('text-gray-500');
+            signupForm.classList.remove('hidden');
+            loginForm.classList.add('hidden');
+        }
+
+        // Sign Up Logic
+        signupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const displayName = document.getElementById('signup-display-name').value;
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+
+                // Create a user document in Firestore
+                const userDocRef = doc(db, `artifacts/${firebaseConfig.appId}/public/data/users`, user.uid);
+                await setDoc(userDocRef, {
+                    displayName: displayName,
+                    email: user.email,
+                    spotsAdded: 0
+                });
+
+                signupForm.reset();
+                authModal.classList.add('hidden');
+
+            } catch (error) {
+                console.error("Error signing up:", error);
+                alert(error.message);
+            }
+        });
+
+        // Login Logic
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                loginForm.reset();
+                authModal.classList.add('hidden');
+            } catch (error) {
+                console.error("Error logging in:", error);
+                alert(error.message);
+            }
+        });
+
+        // Logout Logic
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Error signing out:", error);
+                alert(error.message);
+            }
+        });
+
+        // --- REAL-TIME FEATURES ---
+
+        // Leaderboard
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const usersCollectionRef = collection(db, `artifacts/${firebaseConfig.appId}/public/data/users`);
+        const leaderboardQuery = query(usersCollectionRef, orderBy('spotsAdded', 'desc'), limit(3));
+
+        onSnapshot(leaderboardQuery, (snapshot) => {
+            leaderboardList.innerHTML = '';
+            snapshot.forEach(doc => {
+                const user = doc.data();
+                const userElement = document.createElement('div');
+                userElement.classList.add('text-center');
+                userElement.innerHTML = `
+                    <p class="font-bold text-lg">${user.displayName}</p>
+                    <p class="text-sm text-gray-600">${user.spotsAdded} spots</p>
+                `;
+                leaderboardList.appendChild(userElement);
+            });
+        });
+
+        // Add Spot Modal
+        const addSpotModal = document.getElementById('add-spot-modal');
+        const addSpotBtn = document.getElementById('add-spot-btn');
+        const closeAddSpotModalBtn = document.getElementById('close-add-spot-modal');
+        const addSpotForm = document.getElementById('add-spot-form');
+        const spotRatingStars = document.getElementById('spot-rating').querySelectorAll('span');
+        let selectedRating = 0;
+
+        addSpotBtn.addEventListener('click', () => addSpotModal.classList.remove('hidden'));
+        closeAddSpotModalBtn.addEventListener('click', () => addSpotModal.classList.add('hidden'));
+
+        spotRatingStars.forEach(star => {
+            star.addEventListener('click', () => {
+                selectedRating = parseInt(star.dataset.value);
+                spotRatingStars.forEach(s => {
+                    s.innerHTML = parseInt(s.dataset.value) <= selectedRating ? '★' : '☆';
+                });
+            });
+        });
+
+        addSpotForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || selectedRating === 0) {
+                alert("You must be logged in and provide a rating.");
+                return;
+            }
+
+            const spotName = document.getElementById('spot-name').value;
+            const spotDescription = document.getElementById('spot-description').value;
+            const spotLocation = document.getElementById('spot-location').value;
+
+            try {
+                // Add the new spot
+                const spotsCollectionRef = collection(db, `artifacts/${firebaseConfig.appId}/public/data/zen_spots`);
+                await addDoc(spotsCollectionRef, {
+                    name: spotName,
+                    description: spotDescription,
+                    location: spotLocation,
+                    rating: selectedRating,
+                    userId: currentUser.uid,
+                    userDisplayName: auth.currentUser.displayName
+                });
+
+                // Atomically increment the user's spotsAdded count
+                const userDocRef = doc(db, `artifacts/${firebaseConfig.appId}/public/data/users`, currentUser.uid);
+                await updateDoc(userDocRef, {
+                    spotsAdded: increment(1)
+                });
+
+                addSpotForm.reset();
+                selectedRating = 0;
+                spotRatingStars.forEach(s => s.innerHTML = '☆');
+                addSpotModal.classList.add('hidden');
+            } catch (error) {
+                console.error("Error adding spot: ", error);
+                alert("Failed to add spot.");
+            }
+        });
+
+        // Spot List & Filtering
+        const spotList = document.getElementById('spot-list');
+        const spotsCollectionRef = collection(db, `artifacts/${firebaseConfig.appId}/public/data/zen_spots`);
+        const searchInput = document.getElementById('search-input');
+        const ratingFilter = document.getElementById('rating-filter');
+        const mySpotsToggle = document.getElementById('my-spots-toggle');
+        let allSpots = [];
+
+        onSnapshot(spotsCollectionRef, (snapshot) => {
+            allSpots = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderSpots();
+        });
+
+        searchInput.addEventListener('input', renderSpots);
+        ratingFilter.addEventListener('change', renderSpots);
+        mySpotsToggle.addEventListener('change', renderSpots);
+
+        function renderSpots() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const minRating = parseInt(ratingFilter.value);
+            const showMySpots = mySpotsToggle.checked;
+
+            const filteredSpots = allSpots.filter(spot => {
+                const matchesSearch = spot.name.toLowerCase().includes(searchTerm) || spot.description.toLowerCase().includes(searchTerm);
+                const matchesRating = spot.rating >= minRating;
+                const matchesUser = !showMySpots || (currentUser && spot.userId === currentUser.uid);
+                return matchesSearch && matchesRating && matchesUser;
+            });
+
+            spotList.innerHTML = '';
+            filteredSpots.forEach(spot => {
+                const spotCard = document.createElement('div');
+                spotCard.classList.add('bg-white', 'p-6', 'rounded-lg', 'shadow');
+                spotCard.innerHTML = `
+                    <h3 class="font-bold text-xl mb-2">${spot.name}</h3>
+                    <p class="text-gray-600 mb-4">${spot.description}</p>
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm">Rating: ${'★'.repeat(spot.rating)}${'☆'.repeat(5 - spot.rating)}</p>
+                            <p class="text-sm text-gray-500">Added by: ${spot.userDisplayName}</p>
+                        </div>
+                        <div>
+                            ${spot.location ? `<a href="${spot.location}" target="_blank" class="bg-blue-500 text-white py-1 px-3 rounded-lg text-sm">View on Map</a>` : ''}
+                            <button data-spot-id="${spot.id}" data-spot-name="${spot.name}" class="view-comments-btn bg-gray-300 py-1 px-3 rounded-lg text-sm ml-2">View Comments</button>
+                        </div>
+                    </div>
+                `;
+                spotList.appendChild(spotCard);
+            });
+        }
+
+        // Comments Modal
+        const commentsModal = document.getElementById('comments-modal');
+        const commentsModalTitle = document.getElementById('comments-modal-title');
+        const closeCommentsModalBtn = document.getElementById('close-comments-modal');
+        const commentsList = document.getElementById('comments-list');
+        const addCommentForm = document.getElementById('add-comment-form');
+        let currentSpotId = null;
+
+        spotList.addEventListener('click', (e) => {
+            if (e.target.classList.contains('view-comments-btn')) {
+                currentSpotId = e.target.dataset.spotId;
+                const spotName = e.target.dataset.spotName;
+                commentsModalTitle.textContent = `Comments for ${spotName}`;
+                commentsModal.classList.remove('hidden');
+                loadComments(currentSpotId);
+            }
+        });
+
+        closeCommentsModalBtn.addEventListener('click', () => {
+            commentsModal.classList.add('hidden');
+            currentSpotId = null;
+        });
+
+        function loadComments(spotId) {
+            const commentsCollectionRef = collection(db, `artifacts/${firebaseConfig.appId}/public/data/zen_spots`, spotId, 'comments');
+            const commentsQuery = query(commentsCollectionRef, orderBy('createdAt', 'desc'));
+
+            onSnapshot(commentsQuery, (snapshot) => {
+                commentsList.innerHTML = '';
+                snapshot.forEach(doc => {
+                    const comment = doc.data();
+                    const commentElement = document.createElement('div');
+                    commentElement.classList.add('mb-2', 'p-2', 'bg-gray-100', 'rounded');
+                    commentElement.innerHTML = `<p><strong>${comment.userDisplayName}:</strong> ${comment.text}</p>`;
+                    commentsList.appendChild(commentElement);
+                });
+            });
+        }
+
+        addCommentForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const commentText = document.getElementById('comment-text').value;
+            if (!currentUser || !currentSpotId || !commentText) return;
+
+            const commentsCollectionRef = collection(db, `artifacts/${firebaseConfig.appId}/public/data/zen_spots`, currentSpotId, 'comments');
+            try {
+                await addDoc(commentsCollectionRef, {
+                    text: commentText,
+                    userDisplayName: auth.currentUser.displayName,
+                    createdAt: serverTimestamp()
+                });
+                addCommentForm.reset();
+            } catch (error) {
+                console.error("Error adding comment: ", error);
+                alert("Failed to add comment.");
+            }
+        });
+
+        // --- AMBIENT SOUND ---
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        let isPlaying = false;
+
+        // Create a synth and connect it to the main output (your speakers)
+        const synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: {
+                type: "fatsawtooth",
+                count: 3,
+                spread: 30
+            },
+            envelope: {
+                attack: 1,
+                decay: 0.1,
+                sustain: 0.5,
+                release: 4,
+                attackCurve: "exponential"
+            }
+        }).toDestination();
+
+        const reverb = new Tone.Reverb({
+            decay: 1.5,
+            wet: 0.7
+        }).toDestination();
+
+        synth.connect(reverb);
+
+        const notes = ["C4", "E4", "G4", "B4", "C5", "E5", "G5", "B5"];
+
+        const loop = new Tone.Loop(time => {
+            const note = notes[Math.floor(Math.random() * notes.length)];
+            synth.triggerAttackRelease(note, "8n", time);
+        }, "4n").start(0);
+
+        playPauseBtn.addEventListener('click', async () => {
+            await Tone.start();
+            if (isPlaying) {
+                Tone.Transport.stop();
+                playPauseBtn.textContent = '▶️';
+            } else {
+                Tone.Transport.start();
+                playPauseBtn.textContent = '⏸️';
+            }
+            isPlaying = !isPlaying;
+        });
+
+    </script>
+
+</body>
+</html>
